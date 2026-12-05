@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
@@ -16,9 +17,13 @@ class SimulateIn(BaseModel):
 async def dashboard(farmer_id:int,scenario:str|None=None,db:Session=Depends(get_db)):
     farmer=db.query(Farmer).filter(Farmer.id==farmer_id).first()
     if not farmer: raise HTTPException(404,"Farmer not found")
+    farmer_fields=db.query(Field).filter(Field.farmer_id==farmer_id).all()
+    weather_data=await asyncio.gather(*(
+        fetch_weather(field.latitude or farmer.latitude,field.longitude or farmer.longitude,scenario)
+        for field in farmer_fields
+    ))
     fields=[]
-    for field in db.query(Field).filter(Field.farmer_id==farmer_id).all():
-        weather=await fetch_weather(field.latitude or farmer.latitude,field.longitude or farmer.longitude,scenario)
+    for field,weather in zip(farmer_fields,weather_data):
         calendar=build_calendar(field.crop_name,field.sowing_date)
         stage_idx=next((i for i,s in enumerate(calendar["stages"]) if s["stage_name"]==calendar["current_stage"]),0)
         rain_prob=weather["rain_probability"]
