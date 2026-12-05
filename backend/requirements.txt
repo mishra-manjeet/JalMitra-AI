@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pydantic
+sqlalchemy
+httpx
+scikit-learn
+pandas
+numpy
+joblib

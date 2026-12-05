@@ -1,0 +1,2 @@
+import {Droplets}from'lucide-react'
+export default function IrrigationHero({decision,t}){const r=decision.recommendation;const title=r==='WAIT'?t.wait:r==='IRRIGATE_NOW'?t.irrigate:t.monitor;return <section className={`irrigation-hero ${r.toLowerCase()}`}><div className="hero-icon"><Droplets/></div><div><small>{t.irrigation}</small><h2>{title}</h2><p>{decision.explanation}</p></div><div className="hero-savings"><strong>{decision.water_saved_liters} L</strong><span>{t.waterSaved}</span></div></section>}

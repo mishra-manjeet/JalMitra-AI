@@ -1,0 +1,11 @@
+{
+  "name": "JalMitra AI",
+  "short_name": "JalMitra",
+  "description": "Smart irrigation and crop tracking for farmers",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f7f2",
+  "theme_color": "#17633a",
+  "orientation": "portrait-primary",
+  "icons": []
+}

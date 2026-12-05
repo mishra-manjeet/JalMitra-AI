@@ -1,0 +1,4 @@
+import {Check}from'lucide-react'
+export default function CropTimeline({calendar,activities,onToggle,t}){
+ return <section className="panel timeline-panel"><div className="panel-head"><h3>{t.cropCalendar}</h3><span>{calendar.current_stage}</span></div><div className="timeline">{calendar.stages.map((stage,i)=>{const log=activities.find(x=>x.stage_name===stage.stage_name);const completed=activities.find(x=>x.start_date===stage.start_date)?.completed||log?.completed;return <div className={`timeline-item ${stage.stage_name===calendar.current_stage?'current':''}`} key={stage.stage_name}><button onClick={()=>onToggle(stage)}>{completed&&<Check/>}</button><div><strong>{stage.stage_name}</strong><small>{stage.start_date} – {stage.end_date}</small><p>{stage.activity}</p><em>{stage.fertilizer}</em></div></div>})}</div></section>
+}
