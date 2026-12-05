@@ -31,7 +31,8 @@ async def dashboard(farmer_id:int,scenario:str|None=None,db:Session=Depends(get_
         rain_prob=weather["rain_probability"]
         if weather["available"]:
             model_prob=ml_rainfall(weather)
-            if model_prob is not None: rain_prob=round((rain_prob*0.55+model_prob*0.45),1)
+            if model_prob is not None:
+                rain_prob=round(model_prob if rain_prob is None else (rain_prob*0.55+model_prob*0.45),1)
         moisture=field.soil_moisture or 32
         try:
             days_since=(__import__("datetime").date.today()-__import__("datetime").date.fromisoformat(field.last_irrigation)).days if field.last_irrigation else 7

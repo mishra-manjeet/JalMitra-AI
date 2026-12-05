@@ -28,7 +28,7 @@ def hybrid_decision(field,stage,days,rain_prob,rain_mm,moisture,temp,humidity,da
     if rain_prob is not None and rain_prob>90 and rain_mm is not None and rain_mm>=demand:
         label="WAIT"
         explanation="Rainfall is very likely and sufficient to meet this crop stage's immediate water demand."
-    elif moisture is not None and moisture<25 and (rain_prob or 0)<70:
+    elif moisture is not None and moisture<25 and rain_prob is not None and rain_prob<70:
         label="IRRIGATE_NOW"
         explanation="Soil moisture is low and the chance of useful rainfall is limited."
     ml_label=ml_irrigation({"crop_type":field["crop_name"],"growth_stage_idx":stage,"days_after_sowing":days,"soil_type":field["soil_type"],"soil_moisture":moisture or 30,"temperature":temp or 29,"humidity":humidity or 70,"rain_probability":rain_prob or 0,"expected_rain_mm":rain_mm or 0,"days_since_last_irrigation":days_since})

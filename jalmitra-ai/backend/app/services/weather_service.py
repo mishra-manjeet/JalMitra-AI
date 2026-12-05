@@ -1,7 +1,8 @@
 import asyncio
 import logging
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -94,6 +95,80 @@ def _parse_weather(data):
     }
 
 
+async def _fetch_met_no_weather(latitude, longitude):
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(15.0, connect=10.0)
+    ) as client:
+        response = await client.get(
+            "https://api.met.no/weatherapi/locationforecast/2.0/compact",
+            params={"lat": latitude, "lon": longitude},
+            headers={
+                "User-Agent": (
+                    "JalMitraAI/2.0 "
+                    "https://github.com/mishra-manjeet/JalMitra-AI"
+                )
+            },
+        )
+        response.raise_for_status()
+        payload = response.json()
+
+    timeseries = payload["properties"]["timeseries"]
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    end = now + timedelta(hours=24)
+    days = {}
+    next_day_rainfall = 0.0
+    for point in timeseries:
+        point_time = datetime.fromisoformat(
+            point["time"].replace("Z", "+00:00")
+        ).astimezone(ZoneInfo("Asia/Kolkata"))
+        data = point["data"]
+        details = data["instant"]["details"]
+        day = point_time.date().isoformat()
+        rainfall = (
+            data.get("next_1_hours", {})
+            .get("details", {})
+            .get("precipitation_amount")
+        )
+        if day not in days:
+            days[day] = {
+                "high": details["air_temperature"],
+                "low": details["air_temperature"],
+                "rainfall": 0.0,
+            }
+        days[day]["high"] = max(days[day]["high"], details["air_temperature"])
+        days[day]["low"] = min(days[day]["low"], details["air_temperature"])
+        if isinstance(rainfall, (int, float)):
+            days[day]["rainfall"] += rainfall
+            if now <= point_time < end:
+                next_day_rainfall += rainfall
+
+    current = timeseries[0]["data"]["instant"]["details"]
+    daily = [
+        {
+            "date": day,
+            "high": values["high"],
+            "low": values["low"],
+            "rain_probability": None,
+            "rainfall": round(values["rainfall"], 1),
+        }
+        for day, values in list(days.items())[:7]
+    ]
+    return {
+        "source": "MET Norway fallback",
+        "available": True,
+        "demo": False,
+        "temperature": current["air_temperature"],
+        "humidity": current["relative_humidity"],
+        "precipitation": None,
+        "rain_probability": None,
+        "expected_rainfall": round(next_day_rainfall, 1),
+        "wind_speed": current["wind_speed"],
+        "cloud_cover": current["cloud_area_fraction"],
+        "daily": daily,
+        "updated_at": datetime.now().isoformat(),
+    }
+
+
 async def fetch_weather_many(locations, scenario=None):
     if scenario:
         return [_simulated_weather(scenario) for _ in locations]
@@ -141,8 +216,17 @@ async def fetch_weather_many(locations, scenario=None):
             results[index] = weather.copy()
     except (httpx.HTTPError, KeyError, TypeError, ValueError, IndexError) as exc:
         logger.warning("Open-Meteo weather lookup failed: %s", exc)
-        for index in pending_indexes:
-            results[index] = _unavailable_weather()
+        try:
+            fallback = await asyncio.gather(
+                *(_fetch_met_no_weather(*key) for key in pending)
+            )
+            for key, index, weather in zip(pending, pending_indexes, fallback):
+                _weather_cache[key] = (time.monotonic(), weather)
+                results[index] = weather.copy()
+        except (httpx.HTTPError, KeyError, TypeError, ValueError, IndexError) as fallback_exc:
+            logger.warning("MET Norway fallback failed: %s", fallback_exc)
+            for index in pending_indexes:
+                results[index] = _unavailable_weather()
     return results
 
 
