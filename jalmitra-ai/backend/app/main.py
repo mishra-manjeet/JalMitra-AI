@@ -3,12 +3,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from datetime import date,timedelta
+import os
 from .database.db import Base,engine,SessionLocal
 from .models import farm_models
 from .routes import farmers,intelligence,media
 
 app=FastAPI(title="JalMitra AI",version="2.0")
-app.add_middleware(CORSMiddleware,allow_origins=["http://localhost:5173","http://127.0.0.1:5173"],allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
+cors_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
+cors_origins.extend(
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "").split(",")
+    if origin.strip()
+)
+app.add_middleware(CORSMiddleware,allow_origins=cors_origins,allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
 UPLOAD=Path(__file__).resolve().parent.parent/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
 app.mount("/uploads",StaticFiles(directory=UPLOAD),name="uploads")
 app.include_router(farmers.router)
